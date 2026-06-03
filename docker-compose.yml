@@ -1,0 +1,24 @@
+services:
+  meldbox:
+    build: .
+    image: meldbox:local
+    container_name: meldbox
+    env_file:
+      - .env
+    environment:
+      MELDBOX_ADDR: ":8080"
+      MELDBOX_DATA_DIR: /var/lib/meldbox
+      MELDBOX_SQLITE_PATH: /var/lib/meldbox/meldbox.db
+    volumes:
+      - meldbox-data:/var/lib/meldbox
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  meldbox-data:

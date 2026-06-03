@@ -1,0 +1,13 @@
+{
+  "name": "meldbox",
+  "private": true,
+  "scripts": {
+    "build:css": "tailwindcss -i ./web/styles/tailwind.css -o ./web/static/css/app.css --minify",
+    "vendor": "mkdir -p web/static/vendor && cp node_modules/htmx.org/dist/htmx.min.js web/static/vendor/htmx.min.js && cp node_modules/alpinejs/dist/cdn.min.js web/static/vendor/alpine.min.js"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.17",
+    "htmx.org": "2.0.4",
+    "alpinejs": "3.14.9"
+  }
+}

@@ -1,0 +1,25 @@
+[Unit]
+Description=Meldbox shared paste buffer
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=meldbox
+Group=meldbox
+EnvironmentFile=/etc/meldbox/meldbox.env
+ExecStart=/usr/local/bin/meldbox
+Restart=on-failure
+RestartSec=5
+WorkingDirectory=/var/lib/meldbox
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/meldbox
+CapabilityBoundingSet=
+LockPersonality=true
+MemoryDenyWriteExecute=true
+
+[Install]
+WantedBy=multi-user.target

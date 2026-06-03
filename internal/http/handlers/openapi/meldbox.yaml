@@ -1,0 +1,67 @@
+openapi: 3.1.0
+info:
+  title: Meldbox API
+  version: 0.1.0
+paths:
+  /api/pastes:
+    post:
+      summary: Create a paste
+      security:
+        - ApiKey: []
+      responses:
+        "201":
+          description: Created
+    get:
+      summary: List pastes
+      security:
+        - ApiKey: []
+      responses:
+        "200":
+          description: OK
+  /api/pastes/{id}:
+    get:
+      summary: Get paste
+      security:
+        - ApiKey: []
+      responses:
+        "200":
+          description: OK
+    delete:
+      summary: Delete paste
+      security:
+        - ApiKey: []
+      responses:
+        "204":
+          description: Deleted
+  /api/pastes/{id}/metadata:
+    get:
+      summary: Get paste metadata
+      security:
+        - ApiKey: []
+      responses:
+        "200":
+          description: OK
+  /raw/{id}:
+    get:
+      summary: Get raw paste text
+      responses:
+        "200":
+          description: OK
+  /healthz:
+    get:
+      summary: Health check
+      responses:
+        "200":
+          description: OK
+  /readyz:
+    get:
+      summary: Readiness check
+      responses:
+        "200":
+          description: Ready
+components:
+  securitySchemes:
+    ApiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key

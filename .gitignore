@@ -1,0 +1,9 @@
+.tmp/
+.gocache/
+meldbox
+dist/
+*.db
+*.db-shm
+*.db-wal
+.env
+node_modules/

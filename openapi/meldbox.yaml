@@ -1,0 +1,180 @@
+openapi: 3.1.0
+info:
+  title: Meldbox API
+  version: 0.1.0
+servers:
+  - url: https://meldbox.example.com
+security:
+  - ApiKey: []
+paths:
+  /api/pastes:
+    post:
+      summary: Create a paste
+      description: Accepts text/plain, application/octet-stream, or JSON. Curl users can send raw bytes with --data-binary.
+      parameters:
+        - in: header
+          name: X-Meldbox-TTL
+          schema: { type: string, example: 24h }
+        - in: header
+          name: X-Meldbox-Title
+          schema: { type: string }
+        - in: header
+          name: X-Meldbox-Language
+          schema: { type: string }
+        - in: header
+          name: X-Meldbox-Visibility
+          schema: { type: string, enum: [private, unlisted, shared] }
+      requestBody:
+        required: true
+        content:
+          text/plain:
+            schema: { type: string }
+          application/octet-stream:
+            schema: { type: string, format: binary }
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePaste"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PasteResponse" }
+        "400": { description: Invalid input }
+        "413": { description: Paste too large }
+    get:
+      summary: List recent or matching pastes
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string }
+        - in: query
+          name: visibility
+          schema: { type: string, enum: [private, unlisted, shared] }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100 }
+        - in: query
+          name: cursor
+          schema: { type: string }
+      responses:
+        "200":
+          description: Paste page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PastePage" }
+  /api/pastes/{id}:
+    get:
+      summary: Get a paste with body
+      parameters:
+        - $ref: "#/components/parameters/PasteID"
+      responses:
+        "200":
+          description: Paste response
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PasteResponse" }
+        "404": { description: Not found }
+    delete:
+      summary: Delete a paste
+      parameters:
+        - $ref: "#/components/parameters/PasteID"
+      responses:
+        "204": { description: Deleted }
+        "404": { description: Not found }
+  /api/pastes/{id}/metadata:
+    get:
+      summary: Get paste metadata without body
+      parameters:
+        - $ref: "#/components/parameters/PasteID"
+      responses:
+        "200":
+          description: Metadata response
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PasteResponse" }
+  /raw/{id}:
+    get:
+      summary: Get raw paste text
+      parameters:
+        - $ref: "#/components/parameters/PasteID"
+      responses:
+        "200":
+          description: Raw paste
+          content:
+            text/plain:
+              schema: { type: string }
+  /healthz:
+    get:
+      security: []
+      summary: Liveness
+      responses:
+        "200": { description: OK }
+  /readyz:
+    get:
+      security: []
+      summary: Readiness
+      responses:
+        "200": { description: Ready }
+  /version:
+    get:
+      security: []
+      summary: Version
+      responses:
+        "200": { description: Version info }
+components:
+  securitySchemes:
+    ApiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
+  parameters:
+    PasteID:
+      in: path
+      name: id
+      required: true
+      schema: { type: string, minLength: 8 }
+  schemas:
+    CreatePaste:
+      type: object
+      required: [body]
+      properties:
+        title: { type: string }
+        filename: { type: string }
+        language: { type: string }
+        content_type: { type: string }
+        visibility: { type: string, enum: [private, unlisted, shared] }
+        body: { type: string }
+        ttl: { type: string, example: 24h }
+        burn_after_read: { type: boolean }
+    Paste:
+      type: object
+      required: [id, content_type, visibility, body_size, sha256, burn_after_read, read_count, created_at]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        filename: { type: string }
+        language: { type: string }
+        content_type: { type: string }
+        visibility: { type: string, enum: [private, unlisted, shared] }
+        body: { type: string }
+        body_size: { type: integer }
+        sha256: { type: string }
+        burn_after_read: { type: boolean }
+        read_count: { type: integer }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+    PasteResponse:
+      type: object
+      properties:
+        paste: { $ref: "#/components/schemas/Paste" }
+        view_url: { type: string }
+        raw_url: { type: string }
+        metadata_url: { type: string }
+    PastePage:
+      type: object
+      properties:
+        pastes:
+          type: array
+          items: { $ref: "#/components/schemas/Paste" }
+        next_cursor: { type: string }

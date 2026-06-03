@@ -1,0 +1,15 @@
+meldbox.example.com {
+  encode zstd gzip
+
+  header {
+    X-Content-Type-Options "nosniff"
+    Referrer-Policy "no-referrer"
+    Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"
+  }
+
+  request_body {
+    max_size 2MB
+  }
+
+  reverse_proxy 127.0.0.1:8080
+}

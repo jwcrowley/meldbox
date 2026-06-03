@@ -1,0 +1,6 @@
+---
+- name: Deploy Meldbox
+  hosts: meldbox
+  become: true
+  roles:
+    - role: roles/meldbox
