@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+backup_dir="{{ meldbox_backup_dir | default('/var/backups/meldbox') }}"
+mkdir -p "$backup_dir"
+stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+docker exec meldbox sh -c 'sqlite3 /var/lib/meldbox/meldbox.db ".backup /var/lib/meldbox/meldbox.backup.db"'
+cp "{{ meldbox_data_dir }}/meldbox.backup.db" "$backup_dir/meldbox-$stamp.db"
+find "$backup_dir" -type f -name 'meldbox-*.db' -mtime +{{ meldbox_backup_retention_days | default(14) }} -delete

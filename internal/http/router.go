@@ -27,9 +27,13 @@ func NewRouter(cfg config.Config, logger *slog.Logger, authn *auth.Auth, service
 
 	h := handlers.New(cfg, logger, authn, service, store)
 	r.Get("/healthz", h.Health)
+	r.Head("/healthz", h.Health)
 	r.Get("/readyz", h.Ready)
+	r.Head("/readyz", h.Ready)
 	r.Get("/version", h.Version)
+	r.Head("/version", h.Version)
 	r.Get("/openapi.yaml", h.OpenAPI)
+	r.Head("/openapi.yaml", h.OpenAPI)
 	if cfg.EnableMetrics {
 		r.Handle("/metrics", promhttp.Handler())
 	}

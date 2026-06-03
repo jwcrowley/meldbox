@@ -1,0 +1,58 @@
+---
+- name: Install Docker packages
+  ansible.builtin.apt:
+    name:
+      - docker.io
+      - docker-compose-v2
+    state: present
+    update_cache: true
+  when: ansible_os_family == "Debian"
+
+- name: Create meldbox service user
+  ansible.builtin.user:
+    name: meldbox
+    system: true
+    shell: /usr/sbin/nologin
+    home: "{{ meldbox_data_dir }}"
+    create_home: false
+
+- name: Create meldbox directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner | default('meldbox') }}"
+    group: "{{ item.group | default('meldbox') }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ meldbox_root }}", owner: root, group: root, mode: "0755" }
+    - { path: "{{ meldbox_data_dir }}", owner: "10001", group: "10001", mode: "0750" }
+
+- name: Render meldbox environment
+  ansible.builtin.template:
+    src: meldbox.env.j2
+    dest: "{{ meldbox_root }}/.env"
+    owner: root
+    group: root
+    mode: "0600"
+  register: meldbox_env
+
+- name: Render meldbox compose file
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ meldbox_root }}/docker-compose.yml"
+    owner: root
+    group: root
+    mode: "0644"
+  register: meldbox_compose
+
+- name: Start meldbox
+  ansible.builtin.command: docker compose -f {{ meldbox_root }}/docker-compose.yml up -d --remove-orphans
+  changed_when: false
+
+- name: Recreate meldbox after config changes
+  ansible.builtin.command: docker compose -f {{ meldbox_root }}/docker-compose.yml up -d --force-recreate --remove-orphans
+  when: meldbox_env.changed or meldbox_compose.changed
+
+- name: Install backup timer
+  ansible.builtin.include_tasks: backup.yml
+  when: meldbox_backup_enabled | bool

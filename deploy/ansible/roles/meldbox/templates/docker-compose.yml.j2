@@ -1,0 +1,16 @@
+services:
+  meldbox:
+    image: "{{ meldbox_image }}"
+    container_name: meldbox
+    env_file:
+      - .env
+    volumes:
+      - "{{ meldbox_data_dir }}:/var/lib/meldbox"
+    ports:
+      - "{{ meldbox_http_port }}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped

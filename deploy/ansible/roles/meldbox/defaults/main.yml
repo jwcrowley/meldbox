@@ -1,0 +1,11 @@
+---
+meldbox_base_url: "https://meldbox.example.com"
+meldbox_image: "meldbox:latest"
+meldbox_root: "/opt/meldbox"
+meldbox_data_dir: "/opt/meldbox/data"
+meldbox_http_port: "8080"
+meldbox_max_paste_bytes: "1048576"
+meldbox_default_visibility: "private"
+meldbox_enable_metrics: "false"
+meldbox_rate_limit_rps: "5"
+meldbox_backup_enabled: false

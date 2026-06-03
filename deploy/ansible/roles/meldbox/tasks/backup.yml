@@ -1,0 +1,27 @@
+---
+- name: Render meldbox backup script
+  ansible.builtin.template:
+    src: meldbox-backup.sh.j2
+    dest: /usr/local/sbin/meldbox-backup
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Render meldbox backup service
+  ansible.builtin.template:
+    src: meldbox-backup.service.j2
+    dest: /etc/systemd/system/meldbox-backup.service
+    mode: "0644"
+
+- name: Render meldbox backup timer
+  ansible.builtin.template:
+    src: meldbox-backup.timer.j2
+    dest: /etc/systemd/system/meldbox-backup.timer
+    mode: "0644"
+
+- name: Enable meldbox backup timer
+  ansible.builtin.systemd:
+    name: meldbox-backup.timer
+    enabled: true
+    state: started
+    daemon_reload: true

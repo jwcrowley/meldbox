@@ -29,6 +29,8 @@ var openapiSpec embed.FS
 //go:embed static
 var staticAssets embed.FS
 
+var errInvalidTTL = errors.New("invalid ttl")
+
 type Handler struct {
 	cfg     config.Config
 	logger  *slog.Logger
@@ -173,6 +175,13 @@ func (h *Handler) CreatePasteUI(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad form", http.StatusBadRequest)
 		return
 	}
+	ttl, err := parseTTL(r.FormValue("ttl"))
+	if err != nil {
+		token := auth.EnsureCSRF(w, r, h.cfg.CookieSecure)
+		page, _ := h.service.List(r.Context(), paste.ListQuery{Limit: 25})
+		render(w, r, ui.Home(token, page.Pastes, err.Error()))
+		return
+	}
 	resp, err := h.service.Create(r.Context(), paste.CreatePaste{
 		Title:         r.FormValue("title"),
 		Filename:      r.FormValue("filename"),
@@ -180,7 +189,7 @@ func (h *Handler) CreatePasteUI(w http.ResponseWriter, r *http.Request) {
 		ContentType:   r.FormValue("content_type"),
 		Visibility:    paste.Visibility(r.FormValue("visibility")),
 		Body:          r.FormValue("body"),
-		TTL:           parseTTL(r.FormValue("ttl")),
+		TTL:           ttl,
 		BurnAfterRead: r.FormValue("burn_after_read") == "on",
 	})
 	if err != nil {
@@ -235,7 +244,7 @@ func (h *Handler) Raw(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) CreatePasteAPI(w http.ResponseWriter, r *http.Request) {
 	body, input, err := h.readCreateInput(r)
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		writeJSON(w, statusForError(err), map[string]string{"error": err.Error()})
 		return
 	}
 	input.Body = body
@@ -307,11 +316,19 @@ func (h *Handler) readCreateInput(r *http.Request) (string, paste.CreatePaste, e
 		if err := json.NewDecoder(http.MaxBytesReader(nil, r.Body, h.cfg.MaxPasteBytes+4096)).Decode(&payload); err != nil {
 			return "", in, err
 		}
-		in = paste.CreatePaste{Title: payload.Title, Filename: payload.Filename, Language: payload.Language, ContentType: payload.ContentType, Visibility: payload.Visibility, TTL: parseTTL(payload.TTL), BurnAfterRead: payload.BurnAfterRead}
+		ttl, err := parseTTL(payload.TTL)
+		if err != nil {
+			return "", in, err
+		}
+		in = paste.CreatePaste{Title: payload.Title, Filename: payload.Filename, Language: payload.Language, ContentType: payload.ContentType, Visibility: payload.Visibility, TTL: ttl, BurnAfterRead: payload.BurnAfterRead}
 		return payload.Body, in, nil
 	}
 	limited := http.MaxBytesReader(nil, r.Body, h.cfg.MaxPasteBytes+1)
 	data, err := io.ReadAll(limited)
+	if err != nil {
+		return "", in, err
+	}
+	ttl, err := parseTTL(firstNonEmpty(r.URL.Query().Get("ttl"), r.Header.Get("X-Meldbox-TTL")))
 	if err != nil {
 		return "", in, err
 	}
@@ -321,21 +338,24 @@ func (h *Handler) readCreateInput(r *http.Request) (string, paste.CreatePaste, e
 		Language:      firstNonEmpty(r.URL.Query().Get("language"), r.Header.Get("X-Meldbox-Language")),
 		ContentType:   firstNonEmpty(r.URL.Query().Get("content_type"), r.Header.Get("X-Meldbox-Content-Type")),
 		Visibility:    paste.Visibility(firstNonEmpty(r.URL.Query().Get("visibility"), r.Header.Get("X-Meldbox-Visibility"))),
-		TTL:           parseTTL(firstNonEmpty(r.URL.Query().Get("ttl"), r.Header.Get("X-Meldbox-TTL"))),
+		TTL:           ttl,
 		BurnAfterRead: firstNonEmpty(r.URL.Query().Get("burn_after_read"), r.Header.Get("X-Meldbox-Burn-After-Read")) == "true",
 	}
 	return string(data), in, nil
 }
 
-func parseTTL(raw string) time.Duration {
+func parseTTL(raw string) (time.Duration, error) {
 	if raw == "" || raw == "0" {
-		return 0
+		return 0, nil
 	}
 	d, err := time.ParseDuration(raw)
 	if err != nil {
-		return 0
+		return 0, fmt.Errorf("%w %q", errInvalidTTL, raw)
 	}
-	return d
+	if d < 0 {
+		return 0, fmt.Errorf("%w %q", errInvalidTTL, raw)
+	}
+	return d, nil
 }
 
 func firstNonEmpty(values ...string) string {
@@ -348,7 +368,11 @@ func firstNonEmpty(values ...string) string {
 }
 
 func statusForError(err error) int {
-	if errors.Is(err, paste.ErrEmpty) || errors.Is(err, paste.ErrBadTTL) || errors.Is(err, paste.ErrBadVisible) {
+	var maxBytesErr *http.MaxBytesError
+	if errors.As(err, &maxBytesErr) {
+		return http.StatusRequestEntityTooLarge
+	}
+	if errors.Is(err, errInvalidTTL) || errors.Is(err, paste.ErrEmpty) || errors.Is(err, paste.ErrBadTTL) || errors.Is(err, paste.ErrBadVisible) {
 		return http.StatusBadRequest
 	}
 	if errors.Is(err, paste.ErrTooLarge) {
