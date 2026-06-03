@@ -1,6 +1,6 @@
 .tmp/
 .gocache/
-meldbox
+/meldbox
 dist/
 *.db
 *.db-shm
